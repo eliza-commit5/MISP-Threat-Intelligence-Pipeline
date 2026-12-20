@@ -1,0 +1,42 @@
+<!-- Example rules for matching Sysmon events against MISP indicators.
+     Change the IDs if they clash with your own custom rules (100000-120000). -->
+
+<group name="local,misp,threat_intel,">
+
+  <!-- 100900 | Sysmon connection to an IP on the MISP list. Record only: custom-misp looks it up and 100910 alerts. Parents include the built-in Event 3 rules (921xx), which otherwise take PowerShell/script/RDP traffic first -->
+  <rule id="100900" level="3">
+    <if_sid>61605, 92101, 92102, 92103, 92105, 92106, 92107, 92108, 92110</if_sid>
+    <list field="win.eventdata.destinationIp" lookup="match_key">etc/lists/misp/misp-ip</list>
+    <description>MISP list match: $(win.eventdata.image) connected to $(win.eventdata.destinationIp)</description>
+    <group>misp_match,</group>
+  </rule>
+
+  <!-- 100901 | Sysmon DNS lookup of a domain on the MISP list. Record only, as above -->
+  <rule id="100901" level="3">
+    <if_group>sysmon_event_22</if_group>
+    <list field="win.eventdata.queryName" lookup="match_key">etc/lists/misp/misp-domain</list>
+    <description>MISP list match: $(win.eventdata.image) looked up $(win.eventdata.queryName)</description>
+    <group>misp_match,</group>
+  </rule>
+
+  <!-- 100902 | 10+ connections to one listed IP in 10 min: beaconing, and a backstop if custom-misp stops working -->
+  <rule id="100902" level="12" frequency="10" timeframe="600" ignore="3600">
+    <if_matched_sid>100900</if_matched_sid>
+    <same_field>win.eventdata.destinationIp</same_field>
+    <description>Repeated connections to MISP-listed IP $(win.eventdata.destinationIp) by $(win.eventdata.image): possible beaconing</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+  </rule>
+
+  <!-- 100910 | match with MISP context, sent back by custom-misp. One per PC + indicator per hour -->
+  <rule id="100910" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^custom-misp$</field>
+    <description>MISP match on $(misp.pc): $(misp.value) contacted by $(misp.image). Intel: $(misp.event_info) $(misp.link)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+  </rule>
+
+</group>
