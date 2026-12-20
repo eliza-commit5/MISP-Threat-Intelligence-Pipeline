@@ -2,7 +2,7 @@
 
 Public threat feeds, matched against live endpoint activity in my home SOC lab, with the context added before the alert reaches my phone.
 
-This is part of my home SOC lab series. Addresses, hostnames, accounts and keys have been removed, and the rule IDs are examples.
+This is part of my home SOC lab series. Addresses, hostnames, accounts and keys have been removed, and the rule IDs, thresholds and skip lists are examples.
 
 ## The goal
 
@@ -76,7 +76,7 @@ The IP rule uses the same path, but I haven't live-tested it yet.
 - The vendor skip list is a trade-off: something malicious hosted under a skipped domain won't match here.
 - IPv4 only, and no file hashes yet.
 - Lookups that Windows answers from its cache aren't logged again, and a browser using its own encrypted DNS can bypass the DNS check.
-- Sysmon covers the Windows PCs. The Linux servers aren't part of this matching.
+- It depends on Sysmon data, so it only covers Windows.
 
 ## What I'd take into a production SOC
 
@@ -103,7 +103,7 @@ The IP rule uses the same path, but I haven't live-tested it yet.
 <details>
 <summary>Setup notes</summary>
 
-Built on Wazuh 4.14 (Docker) and MISP 3.0. The rule reload uses a Wazuh internal function, so check it after an upgrade.
+Built on Wazuh 4.x in Docker and MISP 3.x. The rule reload uses a Wazuh internal function, so check it after an upgrade.
 
 1. In MISP, create a read-only user and an API key limited to the Wazuh server's address.
 2. Put both scripts in `/var/ossec/integrations/`. Copy the existing `slack` file there to `custom-misp`, which is the launcher Wazuh looks for. Set the owner to `root:wazuh` and the mode to `750`.

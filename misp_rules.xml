@@ -1,4 +1,4 @@
-<!-- Example rules for matching Sysmon events against MISP indicators.
+<!-- Example rules for matching Sysmon events against MISP indicators. Thresholds are examples: tune them.
      Change the IDs if they clash with your own custom rules (100000-120000). -->
 
 <group name="local,misp,threat_intel,">
@@ -19,8 +19,8 @@
     <group>misp_match,</group>
   </rule>
 
-  <!-- 100902 | 10+ connections to one listed IP in 10 min: beaconing, and a backstop if custom-misp stops working -->
-  <rule id="100902" level="12" frequency="10" timeframe="600" ignore="3600">
+  <!-- 100902 | 5+ connections to one listed IP in 5 min: beaconing, and a backstop if custom-misp stops working -->
+  <rule id="100902" level="12" frequency="5" timeframe="300" ignore="3600">
     <if_matched_sid>100900</if_matched_sid>
     <same_field>win.eventdata.destinationIp</same_field>
     <description>Repeated connections to MISP-listed IP $(win.eventdata.destinationIp) by $(win.eventdata.image): possible beaconing</description>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """custom-misp: look up a Wazuh list match in MISP and send one enriched event back into Wazuh.
 
-integratord runs this for rules 100200 (IP) and 100201 (domain).
+Wazuh's integrator runs this for rules 100900 (IP) and 100901 (domain).
 Args: <alert file> <api key> <MISP URL>. Log: /var/ossec/logs/integrations.log
 If MISP can't be reached, the event is still sent (misp.status = lookup_failed).
 """
@@ -12,6 +12,7 @@ WAZUH = os.environ.get("WAZUH_PATH", "/var/ossec")
 LOG = f"{WAZUH}/logs/integrations.log"
 QUEUE = f"{WAZUH}/queue/sockets/queue"
 SEEN = os.environ.get("MISP_SEEN", "/tmp/custom-misp-seen.json")
+CERT = os.environ.get("MISP_CERT", f"{WAZUH}/etc/misp-cert.pem")
 REPEAT_SECONDS = 3600  # one enriched alert per PC + indicator per hour
 
 
@@ -38,13 +39,22 @@ def seen_recently(key):
     return hit
 
 
+def tls():
+    """Trust only the MISP server's own certificate if a copy is saved at CERT.
+    Without it the connection is encrypted, but the server's identity isn't checked."""
+    if os.path.exists(CERT):
+        ctx = ssl.create_default_context(cafile=CERT)
+        ctx.check_hostname = False  # the certificate itself is pinned
+        return ctx
+    return ssl._create_unverified_context()
+
+
 def ask_misp(url, key, value):
     body = json.dumps({"returnFormat": "json", "value": value, "to_ids": 1,
                        "limit": 10, "includeEventTags": 1}).encode()
     req = urllib.request.Request(f"{url}/attributes/restSearch", data=body, headers={
         "Authorization": key, "Accept": "application/json", "Content-Type": "application/json"})
-    ctx = ssl._create_unverified_context()  # self-signed MISP certificate
-    with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+    with urllib.request.urlopen(req, timeout=15, context=tls()) as r:
         return json.load(r)["response"]["Attribute"]
 
 

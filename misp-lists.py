@@ -10,18 +10,20 @@ import ipaddress, json, os, re, shutil, ssl, sys, time, urllib.request
 WAZUH = os.environ.get("WAZUH_PATH", "/var/ossec")
 OUT = f"{WAZUH}/etc/lists/misp"
 LOG = f"{WAZUH}/logs/integrations.log"
+CERT = os.environ.get("MISP_CERT", f"{WAZUH}/etc/misp-cert.pem")
 DAYS = {"misp-ip": "30d", "misp-domain": "90d"}   # IPs change hands faster than domains
 TYPES = {"misp-ip": ["ip-dst", "ip-dst|port"], "misp-domain": ["domain", "hostname", "domain|ip"]}
 PAGE = 5000
+# Example skip lists: adjust to your own environment.
 # Shared services malware abuses but normal use hits too. Exact names only.
 SKIP = {"github.com", "raw.githubusercontent.com", "gist.githubusercontent.com", "objects.githubusercontent.com",
         "cdn.discordapp.com", "discord.com", "api.telegram.org", "t.me", "telegram.me", "pastebin.com",
         "drive.google.com", "docs.google.com", "www.google.com", "google.com", "dropbox.com", "www.dropbox.com",
         "onedrive.live.com", "1drv.ms", "bitbucket.org", "steamcommunity.com", "api.ipify.org", "ip-api.com",
         "ipinfo.io", "checkip.amazonaws.com", "www.microsoft.com", "microsoft.com", "ngrok.io", "youtube.com"}
-# Vendor domains: skipped with all their subdomains
+# Vendor domains: skipped with all their subdomains.
 SKIP_UNDER = ("microsoft.com", "windows.com", "windowsupdate.com", "office.com", "live.com", "apple.com", "icloud.com",
-              "google.com", "googleapis.com", "gstatic.com", "mozilla.org", "ubuntu.com", "lenovo.com", "brave.com")
+              "google.com", "googleapis.com", "gstatic.com", "mozilla.org", "ubuntu.com")
 SKIP_IPS = {"9.9.9.9", "149.112.112.112", "1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4"}   # public DNS
 DOMAIN = re.compile(r"^(?=.{4,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z][a-z0-9-]{1,62}$")
 
@@ -45,8 +47,18 @@ def settings():
     raise SystemExit("no custom-misp block in ossec.conf and MISP_KEY not set")
 
 
+def tls():
+    """Trust only the MISP server's own certificate if a copy is saved at CERT.
+    Without it the connection is encrypted, but the server's identity isn't checked."""
+    if os.path.exists(CERT):
+        ctx = ssl.create_default_context(cafile=CERT)
+        ctx.check_hostname = False  # the certificate itself is pinned
+        return ctx
+    return ssl._create_unverified_context()
+
+
 def fetch(url, key, name):
-    ctx, page, empty = ssl._create_unverified_context(), 1, 0   # self-signed MISP certificate
+    ctx, page, empty = tls(), 1, 0
     while True:
         body = json.dumps({"returnFormat": "json", "type": TYPES[name], "to_ids": 1, "timestamp": DAYS[name],
                            "enforceWarninglist": 1, "limit": PAGE, "page": page}).encode()
