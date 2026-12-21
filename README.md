@@ -16,6 +16,7 @@ I wanted two things:
 ## From a bad domain to an alert on my phone
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1f4e79", "primaryTextColor": "#ffffff", "primaryBorderColor": "#6cb6ff", "lineColor": "#4a90d9", "clusterBkg": "#13263a", "clusterBorder": "#3b6ea5", "titleColor": "#cfe6ff", "edgeLabelBackground": "#13263a", "textColor": "#cfe6ff"}, "flowchart": {"curve": "step"}}}%%
 flowchart LR
     FEEDS["Public threat feeds"] -->|daily| MISP["MISP"]
     MISP -->|4x a day| LISTS["Wazuh lists<br/>bad IPs + domains"]
